@@ -1,0 +1,33 @@
+version: "3.8"
+
+services:
+  tomcat-app:
+    build: .
+    container_name: production_tomcat
+    restart: unless-stopped
+    ports:
+      - 8080:8080
+    # Environment variables for Java performance & hardening
+    environment:
+      - CATALINA_OPTS=-Xms512m -Xmx1024m -Djava.security.egd=file:/dev/./urandom
+    volumes:
+      # HOT DEPLOYMENT: Mount host folder to container webapps
+      - ./deploy:/usr/local/tomcat/webapps:rw
+      # SECURITY: Mount logs externally for auditing
+      - ./logs:/usr/local/tomcat/logs:rw
+    # Hardening: Run with a read-only root filesystem where possible
+    read_only: false # Set to true only if you mount all writable dirs (work, temp, logs, webapps)
+    security_opt:
+      - no-new-privileges:true
+    # Health check for production monitoring
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
